@@ -91,6 +91,21 @@ const xhaskellGhcRequestOnce = async function(dispatch, operation, code, cursor,
   try {
     xhaskellGhcCurrentOutput = output;
     const envelope = JSON.parse(await dispatch(operation, code, cursor, detail));
+    if (!envelope.ok) {
+      const fallbackMessage = output.stderr.join('\n') || 'GHC execution failed';
+      const evalue = envelope.evalue || fallbackMessage;
+      const traceback = Array.isArray(envelope.traceback) && envelope.traceback.length > 0
+        ? envelope.traceback
+        : evalue.split('\n');
+      return {
+        ok: false,
+        ename: envelope.ename || 'GHCError',
+        evalue,
+        traceback,
+        stdout: output.stdout.length === 0 ? '' : `${output.stdout.join('\n')}\n`,
+        stderr: '',
+      };
+    }
     const payload = envelope.payload || {};
     if (operation !== 'execute') {
       return { ok: true, ...payload };

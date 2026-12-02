@@ -140,8 +140,68 @@ test('GHC satisfies the shared browser contract and extensions', async ({ page }
     'missingMixedName',
   ].join('\n'));
   expect(failedTail.reply.content.status).toBe('error');
+  expect(failedTail.reply.content.evalue).toContain('missingMixedName');
+  expect(failedTail.reply.content.evalue).not.toContain("panic! (the 'impossible' happened)");
+  expect(failedTail.reply.content.evalue).not.toContain('reportabug');
   const kept = await request(page, 'execute', 'keptAfterFailure');
   expect(textOutput(kept)).toMatch(/\b73\b/);
+
+  const typeError = await request(page, 'execute', '(1 :: Int) / 2');
+  expect(typeError.reply.content.status).toBe('error');
+  expect(typeError.reply.content.ename).toBe('GHCError');
+  expect(typeError.reply.content.evalue).toContain('Fractional Int');
+  expect(typeError.reply.content.evalue).not.toContain("panic! (the 'impossible' happened)");
+  expect(typeError.reply.content.traceback.join('\n')).not.toContain(
+    "panic! (the 'impossible' happened)",
+  );
+
+  const trailingComments = await request(page, 'execute', [
+    'commentMsg1 = "Hello" :: String',
+    '-- Comment Line 1',
+    '-- Comment Line 2',
+  ].join('\n'));
+  expect(
+    trailingComments.reply.content.status,
+    JSON.stringify(trailingComments.iopub),
+  ).toBe('ok');
+  const commentMsg1Value = await request(page, 'execute', 'commentMsg1');
+  expect(commentMsg1Value.reply.content.status).toBe('ok');
+  expect(textOutput(commentMsg1Value)).toContain('Hello');
+
+  const blankThenComment = await request(page, 'execute', [
+    'commentMsg2 = "World" :: String',
+    '',
+    '-- Comment Line 2',
+  ].join('\n'));
+  expect(
+    blankThenComment.reply.content.status,
+    JSON.stringify(blankThenComment.iopub),
+  ).toBe('ok');
+  const commentMsg2Value = await request(page, 'execute', 'commentMsg2');
+  expect(commentMsg2Value.reply.content.status).toBe('ok');
+  expect(textOutput(commentMsg2Value)).toContain('World');
+
+  const commentOnly = await request(page, 'execute', [
+    '-- Comment Line 1',
+    '-- Comment Line 2',
+  ].join('\n'));
+  expect(
+    commentOnly.reply.content.status,
+    JSON.stringify(commentOnly.iopub),
+  ).toBe('ok');
+
+  const blockCommentTail = await request(page, 'execute', [
+    'commentMsg3 = "Block" :: String',
+    '{- Block comment',
+    '   line 2 -}',
+  ].join('\n'));
+  expect(
+    blockCommentTail.reply.content.status,
+    JSON.stringify(blockCommentTail.iopub),
+  ).toBe('ok');
+  const commentMsg3Value = await request(page, 'execute', 'commentMsg3');
+  expect(commentMsg3Value.reply.content.status).toBe('ok');
+  expect(textOutput(commentMsg3Value)).toContain('Block');
 
   const completeness = await request(page, 'isComplete', [
     'completeMixed = 20',

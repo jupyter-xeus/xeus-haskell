@@ -2,6 +2,7 @@
 -- A persistent GHCi-style session exported to the browser worker.
 module XeusHaskellGhc (xhaskellGhcMain) where
 
+import qualified Control.Exception as Exception
 import Control.Monad
 import Data.Char (isAlphaNum, isSpace)
 import Data.Coerce
@@ -20,8 +21,11 @@ import GHC.Parser.Utils (isDecl, isImport, isStmt)
 import GHC.Plugins hiding (exprType, typeKind)
 import GHC.Runtime.Context (setInteractivePrintName)
 import GHC.Runtime.Interpreter
+import qualified GHC.Types.Error as Error
+import qualified GHC.Utils.Error as ErrorUtils
 import GHC.Utils.Exception
 import GHC.Wasm.Prim
+import System.IO.Error (ioeGetErrorString, isUserError)
 
 newtype JSFunction t = JSFunction JSVal
 type ExportedRequestFunction = JSString -> JSString -> Int -> Int -> IO JSString
@@ -55,9 +59,49 @@ xhaskellGhcMain jsLibdir jsArgs =
     toRequestFunction $ \jsOperation jsCode cursor detail -> do
       operation <- takeJSString jsOperation
       code <- takeJSString jsCode
-      response <- defaultErrorHandler defaultFatalMessager defaultFlushOut $
-        flip reflectGhc session $ dispatch kernel operation code cursor detail
-      pure $ toJSString $ jsonObject [("ok", "true"), ("payload", response)]
+      envelope <- runRequest kernel operation code cursor detail
+      pure $ toJSString envelope
+
+runRequest :: KernelSession -> String -> String -> Int -> Int -> IO String
+runRequest kernel@(KernelSession session _) operation code cursor detail =
+  Exception.handle (pure . formatUnhandledException) $
+    flip reflectGhc session $
+      handleSourceError (\err -> errorEnvelope "GHCError" <$> formatSourceError err) $ do
+        response <- dispatch kernel operation code cursor detail
+        pure $ jsonObject [("ok", "true"), ("payload", response)]
+
+formatSourceError :: SourceError -> Ghc String
+formatSourceError sourceError = do
+  flags <- getInteractiveDynFlags
+  let docs =
+        ErrorUtils.pprMsgEnvelopeBagWithLoc
+          (initPrintConfig flags)
+          (Error.getMessages (srcErrorMessages sourceError))
+  render (vcat docs)
+
+formatUnhandledException :: Exception.SomeException -> String
+formatUnhandledException ex
+  | Just ghcEx <- Exception.fromException ex =
+      errorEnvelope "GHCError" (showGhcExceptionUnsafe ghcEx "")
+  | Just ioEx <- Exception.fromException ex =
+      let msg = if isUserError ioEx then ioeGetErrorString ioEx else Exception.displayException ioEx
+       in errorEnvelope "GHCError" msg
+  | otherwise =
+      errorEnvelope "GHCError" (Exception.displayException ex)
+
+errorEnvelope :: String -> String -> String
+errorEnvelope errorName rawMessage =
+  let cleaned = dropTrailingNewlines rawMessage
+      message = if null cleaned then "GHC execution failed" else cleaned
+      traceLines = lines message
+   in jsonObject
+        [ ("ok", "false"),
+          ("ename", jsonString errorName),
+          ("evalue", jsonString message),
+          ("traceback", jsonArray (map jsonString traceLines))
+        ]
+  where
+    dropTrailingNewlines = reverse . dropWhile (\c -> c == '\n' || c == '\r') . reverse
 
 takeJSString :: JSString -> IO String
 takeJSString value = do
@@ -101,7 +145,7 @@ dispatch kernel operation code cursor detail = case operation of
 
 executeCode :: KernelSession -> String -> Ghc String
 executeCode kernel source
-  | all isSpace source = pure $ jsonObject []
+  | not (hasCode source) = pure $ jsonObject []
   | ":" `isPrefixOf` dropWhile isSpace source = executeCommand kernel source
   | otherwise = do
       parser <- initParserOpts <$> getInteractiveDynFlags
@@ -129,7 +173,7 @@ planCell parser source = case findMixedSplit 1 of
   Just mixed -> Just mixed
   Nothing
     | startsWithDeclaration parser source -> Just $ DeclarationsOnly source
-    | isStmt parser source -> Just $ StatementOnly source
+    | hasCode source && isStmt parser source -> Just $ StatementOnly source
     | otherwise -> Nothing
   where
     sourceLines = lines source
@@ -139,8 +183,9 @@ planCell parser source = case findMixedSplit 1 of
           let (declarationLines, statementLines) = splitAt splitIndex sourceLines
               declarations = unlines declarationLines
               statement = unlines statementLines
-           in if startsWithDeclaration parser declarations &&
-                not (all isSpace statement) &&
+           in if hasCode declarations &&
+                startsWithDeclaration parser declarations &&
+                hasCode statement &&
                 not (startsWithDeclaration parser statement)
                 then case executableStatement parser statement of
                   Just executable ->
@@ -150,21 +195,62 @@ planCell parser source = case findMixedSplit 1 of
 
 startsWithDeclaration :: ParserOpts -> String -> Bool
 startsWithDeclaration parser source =
-  isDecl parser source || isDecl parser firstLine || firstWord `elem`
-    [ "class", "data", "default", "deriving", "foreign", "infix",
-      "infixl", "infixr", "instance", "newtype", "pattern", "type" ]
+  hasCode source &&
+    (isDecl parser source || isDecl parser firstLine || firstWord `elem`
+      [ "class", "data", "default", "deriving", "foreign", "infix",
+        "infixl", "infixr", "instance", "newtype", "pattern", "type" ])
   where
-    firstLine = takeWhile (/= '\n') source
-    firstWord = takeWhile (not . isSpace) $ dropWhile isSpace source
+    codeLines = filter (not . all isSpace) (lines (stripComments source))
+    firstLine = case codeLines of [] -> ""; line : _ -> line
+    firstWord = takeWhile (not . isSpace) $ dropWhile isSpace firstLine
 
 executableStatement :: ParserOpts -> String -> Maybe String
 executableStatement parser source
+  | not (hasCode source) = Nothing
   | length (lines source) > 1 && isStmt parser wrapped = Just wrapped
   | isStmt parser source = Just source
   | isStmt parser wrapped = Just wrapped
   | otherwise = Nothing
   where
     wrapped = "do\n" ++ unlines (map ("  " ++) (lines source))
+
+hasCode :: String -> Bool
+hasCode = not . all isSpace . stripComments
+
+stripComments :: String -> String
+stripComments = go 0
+  where
+    go :: Int -> String -> String
+    go _ [] = []
+    go depth ('{' : '-' : rest)
+      | depth > 0 = ' ' : ' ' : go (depth + 1) rest
+    go depth ('-' : '}' : rest)
+      | depth > 0 = ' ' : ' ' : go (depth - 1) rest
+    go depth ('\n' : rest)
+      | depth > 0 = '\n' : go depth rest
+    go depth (_ : rest)
+      | depth > 0 = ' ' : go depth rest
+    go 0 ('{' : '-' : '#' : rest) = '{' : '-' : '#' : go 0 rest
+    go 0 ('{' : '-' : rest) = ' ' : ' ' : go 1 rest
+    go 0 ('"' : rest) = '"' : goString rest
+    go 0 ('\'' : '\\' : c : '\'' : rest) = '\'' : '\\' : c : '\'' : go 0 rest
+    go 0 ('\'' : c : '\'' : rest)
+      | c /= '\'' && c /= '\n' = '\'' : c : '\'' : go 0 rest
+    go 0 str@('-' : '-' : _) =
+      let (dashes, afterDashes) = span (== '-') str
+       in case afterDashes of
+            (c : _) | isHaskellSymbol c -> dashes ++ go 0 afterDashes
+            _ ->
+              let (commentBody, remainder) = break (== '\n') afterDashes
+               in replicate (length dashes + length commentBody) ' ' ++ go 0 remainder
+    go 0 (c : rest) = c : go 0 rest
+
+    goString [] = []
+    goString ('\\' : c : rest) = '\\' : c : goString rest
+    goString ('"' : rest) = '"' : go 0 rest
+    goString (c : rest) = c : goString rest
+
+    isHaskellSymbol c = c `elem` ("!#$%&*+./<=>?@\\^|-~:" :: String)
 
 executeStatement :: KernelSession -> String -> Ghc String
 executeStatement kernel source = do
@@ -309,8 +395,8 @@ isCompleteCode source = do
   parser <- initParserOpts <$> getInteractiveDynFlags
   let trimmed = dropWhile isSpace source
       status
-        | null trimmed = "complete"
-        | lexicallyIncomplete source = "incomplete"
+        | not (hasCode source) = "complete"
+        | lexicallyIncomplete (stripComments source) = "incomplete"
         | ":" `isPrefixOf` trimmed = "complete"
         | isImport parser source || maybe False (const True) (planCell parser source) = "complete"
         | otherwise = "invalid"
