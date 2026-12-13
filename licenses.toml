@@ -167,6 +167,12 @@ url = "https://haskell-wasm.github.io/bsdtar-wasm/bsdtar.wasm"
 sha256 = "e13ebb15ca0971f6629a6313bc043c532dd9be3a0e6bb0b7f8a395de835ad0c0"
 
 [[archives]]
+id = "xeus-7.0.0"
+destination = "xeus/xeus-7.0.0.tar.gz"
+url = "https://github.com/jupyter-xeus/xeus/archive/refs/tags/7.0.0.tar.gz"
+sha256 = "07fb32fee566bb3dce0a27dd96eebb5a07e1215801427faf14f63967963c064a"
+
+[[archives]]
 id = "microhs-v0.17.11.0"
 destination = "microhs/MicroHs-v0.17.11.0.tar.gz"
 url = "https://github.com/augustss/MicroHs/archive/refs/tags/v0.17.11.0.tar.gz"
