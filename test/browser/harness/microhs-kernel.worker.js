@@ -51,13 +51,6 @@ const initialize = async () => {
     print: (message) => console.log(message),
     printErr: (message) => console.error(message),
   });
-  ensureDirectory(module.FS, '/share');
-  await mountFiles(
-    module.FS,
-    '/test-resources/microhs.json',
-    '/test-resources/microhs/',
-    '/share/microhs',
-  );
   for (const path of ['/usr', '/usr/lib', '/usr/lib/haskell-packages',
     '/usr/lib/haskell-packages/microhs']) {
     ensureDirectory(module.FS, path);

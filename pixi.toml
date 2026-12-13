@@ -102,7 +102,6 @@ cxx-compiler = ">=1.11,<2"
 
 [feature.wasm-build.activation.env]
 XHASKELL_WASM_PREFIX = "$CONDA_PREFIX/../wasm-host"
-XHASKELL_MICROHS_DIR = "$CONDA_PREFIX/../wasm-host/share/microhs"
 
 [feature.wasm-build.tasks]
 wasm-host = """
@@ -167,7 +166,6 @@ SOURCE_DIR="$XHASKELL_SOURCE_OUTPUT_DIR"
 test -n "$SOURCE_DIR" || SOURCE_DIR="$PWD/wasm-build/corresponding-source/$SOURCE_ID"
 LICENSE_DIR="$XHASKELL_WASM_PREFIX/share/licenses/xeus-haskell"
 jupyter lite build --XeusAddon.prefix="$XHASKELL_WASM_PREFIX" \\
-  --XeusAddon.mounts="$XHASKELL_MICROHS_DIR:/share/microhs" \\
   --XeusAddon.mounts="$PWD/xhaskell/microhs/haskell/XHaskell:/usr/lib/haskell-packages/microhs/XHaskell" \\
   --XeusAddon.mounts="$LICENSE_DIR:/usr/share/licenses/xeus-haskell" \\
   --XeusAddon.default_channels=https://prefix.dev/emscripten-forge-4x \\
@@ -194,7 +192,6 @@ description = "Run Chromium contracts against both Wasm kernels"
 [feature.wasm-build.tasks.serve]
 cmd = """
 jupyter lite serve --XeusAddon.prefix="$XHASKELL_WASM_PREFIX" \\
-  --XeusAddon.mounts="$XHASKELL_MICROHS_DIR:/share/microhs" \\
   --XeusAddon.mounts="$PWD/xhaskell/microhs/haskell/XHaskell:/usr/lib/haskell-packages/microhs/XHaskell" \\
   --XeusAddon.mounts="$XHASKELL_WASM_PREFIX/share/licenses/xeus-haskell:/usr/share/licenses/xeus-haskell" \\
   --XeusAddon.default_channels=https://prefix.dev/emscripten-forge-4x \\

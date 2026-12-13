@@ -44,8 +44,10 @@ Language compatibility follows MicroHs rather than full GHC/GHCi.
 - `share/`: kernelspec and installed data.
 - `licenses/`: generated runtime notices; distribution provenance is in `../../licenses.toml`.
 
-JupyterLite mounts the MicroHs runtime at `/share/microhs` and the project
-display module under `/usr/lib/haskell-packages/microhs`.
+The native and Wasm builds embed the precompiled `generated/base.pkg` shipped with MicroHs
+using `--embed-packages`. Each REPL loads it with `loadEmbedded` at startup.
+JupyterLite only needs to mount the project display module under
+`/usr/lib/haskell-packages/microhs`.
 
 ## Licenses and tests
 

@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const port = Number.parseInt(process.env.XHASKELL_BROWSER_TEST_PORT || '4173', 10);
-const microHsRoot = join(repoRoot, '.pixi/envs/wasm-host/share/microhs');
 const xhaskellRoot = join(repoRoot, 'xhaskell/microhs/haskell/XHaskell');
 const ghcKernelTemplate = JSON.parse(readFileSync(join(
   repoRoot,
@@ -21,7 +20,6 @@ const requiredFiles = [
   ...Object.keys(ghcKernelTemplate.metadata.shared).map(
     (filename) => `wasm-build/_deps/ghc/resources/${filename}`,
   ),
-  '.pixi/envs/wasm-host/share/microhs',
 ];
 
 for (const relativePath of requiredFiles) {
@@ -48,11 +46,6 @@ const listFiles = (root, relative = '') => readdirSync(join(root, relative))
   .map((path) => path.replaceAll('\\', '/'));
 
 const resourceMounts = [
-  {
-    manifest: '/test-resources/microhs.json',
-    prefix: '/test-resources/microhs/',
-    root: microHsRoot,
-  },
   {
     manifest: '/test-resources/xhaskell.json',
     prefix: '/test-resources/xhaskell/',

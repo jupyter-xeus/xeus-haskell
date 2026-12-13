@@ -214,6 +214,10 @@ test('MicroHs satisfies the shared browser-kernel contract', async ({ page }) =>
   await openKernel(page, 'microhs');
   await exerciseSharedContract(page, 'microhs');
 
+  const sorted = await request(page, 'execute', 'import Data.List\nsort [3,1,2]');
+  expect(sorted.reply.content.status).toBe('ok');
+  expect(textOutput(sorted)).toContain('[1,2,3]');
+
   const declaration = await request(
     page,
     'execute',

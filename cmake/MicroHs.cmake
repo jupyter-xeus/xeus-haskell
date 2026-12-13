@@ -74,6 +74,7 @@ function(build_and_install_libmhs MICROHS_BIN MICROHS_SRC_DIR)
                 "MHSDIR=${MICROHS_SRC_DIR}"
                 ${MICROHS_BIN}
                 -c
+                --embed-packages "${MICROHS_SRC_DIR}/generated/base.pkg"
                 -i${MICROHS_SRC_DIR}/mhs
                 -i${MICROHS_SRC_DIR}/src
                 -i${MICROHS_SRC_DIR}/lib
