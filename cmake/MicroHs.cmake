@@ -21,7 +21,7 @@ function(fetch_and_build_microhs MICROHS_BIN MICROHS_SRC_DIR)
 
     ExternalProject_Add(MicroHsProject
         URL ${MICROHS_URL}
-        URL_HASH SHA256=f23e8fd3fe6b132224145af528a7015d120b2bb54180bcfb4167bda8a7d513aa
+        URL_HASH SHA256=eb7126145ca84c59b32733e19fd55483b01f09d2347fe32e5a864884421e8d53
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         BUILD_IN_SOURCE TRUE
         PREFIX ${MICROHS_PREFIX}
@@ -47,6 +47,7 @@ endfunction()
 function(build_and_install_libmhs MICROHS_BIN MICROHS_SRC_DIR)
     set(OUTPUT_HEADER "${CMAKE_CURRENT_BINARY_DIR}/Repl_stub.h")
     set(REPL_LHS_DEPS
+        "${XHASKELL_COMMON_DIR}/haskell/Notebook.hs"
         "${XHASKELL_MICROHS_DIR}/haskell/Repl.lhs"
         "${XHASKELL_MICROHS_DIR}/haskell/Repl/Analysis.lhs"
         "${XHASKELL_MICROHS_DIR}/haskell/Repl/Compiler.lhs"
@@ -76,7 +77,7 @@ function(build_and_install_libmhs MICROHS_BIN MICROHS_SRC_DIR)
                 -i${MICROHS_SRC_DIR}/mhs
                 -i${MICROHS_SRC_DIR}/src
                 -i${MICROHS_SRC_DIR}/lib
-                -i${MICROHS_SRC_DIR}/paths
+                -i${XHASKELL_COMMON_DIR}/haskell
                 -i${XHASKELL_MICROHS_DIR}/haskell
                 Repl
                 -o Repl.c

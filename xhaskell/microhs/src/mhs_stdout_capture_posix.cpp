@@ -18,7 +18,15 @@ std::string capture_stdout(const std::function<void()>& fn) {
   dup2(pipefd[1], fileno(stdout));
   close(pipefd[1]);
 
-  fn();
+  try {
+    fn();
+  } catch (...) {
+    fflush(stdout);
+    dup2(stdout_fd, fileno(stdout));
+    close(stdout_fd);
+    close(pipefd[0]);
+    throw;
+  }
 
   fflush(stdout);
   dup2(stdout_fd, fileno(stdout));

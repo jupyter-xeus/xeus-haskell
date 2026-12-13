@@ -56,3 +56,29 @@ distribution-level source bundle, including the separate GHC runtime inputs.
 
 Coverage is shared across `test/cpp/microhs/`, `test/python/`, and
 `test/browser/`.
+
+### Loading a custom package database
+
+Use MicroHs 0.17.11.0 to build packages for this kernel. For example, from
+a directory containing a module named Example.hs, run
+
+```sh
+mhs -Pexample-1.0 Example -o example.pkg
+mhs -Q example.pkg "$PWD/db"
+export MHS_PACKAGE_PATH="$PWD/db"
+```
+
+Start the native kernel with that environment and evaluate `import Example`.
+The search path accepts colon-separated database roots, each containing
+module index files and a `packages/` subdirectory. Keep unpacked source
+modules on `MHS_LIBRARY_PATH`.
+
+For JupyterLite, mount the entire database at the browser default path
+when building the site.
+
+```sh
+jupyter lite build --XeusAddon.mounts="$PWD/db:/usr/lib/microhs/packages-db"
+```
+
+Include transitive dependencies. Packages relying on unavailable native
+FFI symbols cannot run in the browser.

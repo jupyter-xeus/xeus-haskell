@@ -167,10 +167,10 @@ url = "https://haskell-wasm.github.io/bsdtar-wasm/bsdtar.wasm"
 sha256 = "e13ebb15ca0971f6629a6313bc043c532dd9be3a0e6bb0b7f8a395de835ad0c0"
 
 [[archives]]
-id = "microhs-v0.15.3.0"
-destination = "microhs/MicroHs-v0.15.3.0.tar.gz"
-url = "https://github.com/augustss/MicroHs/archive/refs/tags/v0.15.3.0.tar.gz"
-sha256 = "f23e8fd3fe6b132224145af528a7015d120b2bb54180bcfb4167bda8a7d513aa"
+id = "microhs-v0.17.11.0"
+destination = "microhs/MicroHs-v0.17.11.0.tar.gz"
+url = "https://github.com/augustss/MicroHs/archive/refs/tags/v0.17.11.0.tar.gz"
+sha256 = "eb7126145ca84c59b32733e19fd55483b01f09d2347fe32e5a864884421e8d53"
 
 [[archives]]
 id = "libzmq-4.3.5"

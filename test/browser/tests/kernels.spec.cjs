@@ -33,6 +33,21 @@ const openKernel = async (page, kernel) => {
 };
 
 const exerciseSharedContract = async (page, kernel) => {
+  const queries = await request(page, 'execute',
+    `:type (==) -- compare\n"abc" == ['a','b','c']`);
+  expect(queries.reply.content.status).toBe('ok');
+  expect(textOutput(queries)).toContain('Bool');
+  expect(textOutput(queries)).toContain('True');
+
+  const pair = await request(page, 'execute', '1 == 2\n2 == 1');
+  expect(pair.reply.content.status).toBe('ok');
+  expect(textOutput(pair).trim()).toMatch(/^False\s+False$/);
+
+  const comments = await request(page, 'execute',
+    'message = "Hello" :: String\n-- Comment Line 1\n-- Comment Line 2');
+  expect(comments.reply.content.status).toBe('ok');
+  expect(textOutput(await request(page, 'execute', 'message'))).toContain('Hello');
+
   const number = await request(page, 'execute', '1 + 1');
   expect(number.reply.content.status).toBe('ok');
   expect(textOutput(number)).toMatch(/\b2\b/);
@@ -115,6 +130,12 @@ test('GHC satisfies the shared browser contract and extensions', async ({ page }
 
   await openKernel(page, 'ghc');
   await exerciseSharedContract(page, 'ghc');
+
+  const invalid = await request(page, 'execute', '(1 :: Int) / 2');
+  expect(invalid.reply.content.status).toBe('error');
+  const diagnostic = JSON.stringify(invalid.reply.content);
+  expect(diagnostic).toContain('Fractional Int');
+  expect(diagnostic).not.toMatch(/panic!|report this as a GHC bug/i);
 
   const largeInteger = await request(
     page,

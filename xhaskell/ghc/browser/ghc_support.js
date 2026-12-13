@@ -80,7 +80,7 @@ const xhaskellGhcFailure = function(error, output) {
     ok: false,
     ename: /ExitFailure/.test(message) ? 'GHCError' : name,
     evalue: compilerMessage || message,
-    traceback: compilerMessage ? [...output.stderr] : stack.split('\n'),
+    traceback: compilerMessage ? [...output.stderr] : (name === 'GHCError' ? message : stack).split('\n'),
     stdout: output.stdout.length === 0 ? '' : `${output.stdout.join('\n')}\n`,
     stderr: '',
   };
@@ -91,13 +91,19 @@ const xhaskellGhcRequestOnce = async function(dispatch, operation, code, cursor,
   try {
     xhaskellGhcCurrentOutput = output;
     const envelope = JSON.parse(await dispatch(operation, code, cursor, detail));
+    if (envelope.ok === false) {
+      const error = new Error(envelope.error);
+      error.name = 'GHCError';
+      return xhaskellGhcFailure(error, output);
+    }
     const payload = envelope.payload || {};
     if (operation !== 'execute') {
       return { ok: true, ...payload };
     }
 
-    const markerIndex = output.stdout.indexOf(xhaskellGhcResultMarker);
-    const stdoutLines = markerIndex < 0 ? output.stdout : output.stdout.slice(0, markerIndex);
+    const markerIndex = output.stdout.lastIndexOf(xhaskellGhcResultMarker);
+    const stdoutLines = markerIndex < 0 ? output.stdout : output.stdout.slice(0, markerIndex)
+      .filter((line) => line !== xhaskellGhcResultMarker);
     const resultLines = markerIndex < 0 ? [] : output.stdout.slice(markerIndex + 1);
     const commandStdout = payload.stdout || '';
     return {

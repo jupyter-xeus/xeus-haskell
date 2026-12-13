@@ -28,6 +28,7 @@ import Repl.Error
 import Repl.Utils
 import Repl.Analysis
 import Repl.Compiler
+import Notebook (cellParts)
 \end{code}
 
 \verb|MetaCommand| represents REPL command directives that are not plain code execution. It currently covers \verb|:type| and \verb|:kind| command payloads.
@@ -128,13 +129,25 @@ replInspect ctx name = do
 
 \begin{code}
 replExecute :: ReplCtx -> String -> IO (Either ReplError ReplCtx)
-replExecute ctx snippet
+replExecute ctx snippet = executeParts ctx (cellParts executable snippet)
+  where
+    executable input = case firstValidSplitPlan (currentDefsSource ctx) input of
+      Just (SplitDefineThenRun _ _) -> True
+      _ -> False
+    executeParts current [] = right current
+    executeParts current (part:rest) =
+      executePart current part `andThen` \next -> executeParts next rest
+
+executePart :: ReplCtx -> String -> IO (Either ReplError ReplCtx)
+executePart ctx snippet
   | Just cmd <- parseMetaCommand snippet = runMetaCommand ctx cmd
-replExecute ctx snippet =
+executePart ctx snippet =
   case firstValidSplitPlan (currentDefsSource ctx) snippet of
     Nothing -> pure (Left (ReplParseError "unable to parse snippet"))
     Just (SplitDefineOnly defPart) -> replDefine ctx defPart
-    Just (SplitDefineThenRun defPart runPart) -> defineThenRun ctx defPart runPart
+    Just (SplitDefineThenRun defPart runPart)
+      | all isws defPart -> replRun ctx runPart
+      | otherwise -> defineThenRun ctx defPart runPart
 \end{code}
 
 \verb|runMetaCommand| dispatches parsed meta commands to their handlers. It keeps branching logic centralized for command extensions.

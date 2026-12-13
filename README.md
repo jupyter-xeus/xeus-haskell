@@ -105,3 +105,17 @@ available at [jupyter-xeus.github.io/xeus-haskell](https://jupyter-xeus.github.i
 xeus-haskell is distributed under the Apache-2.0 license. Installed kernels
 include third-party notices, `licenses.toml`, and a version-specific
 `SOURCE_OFFER.md` for the corresponding-source bundle.
+
+### Notebook cells in 0.4.0
+
+Both kernels evaluate consecutive top-level expressions in order.
+Indent continuation lines. A command such as `:type` occupies one line.
+
+```haskell
+:type (==) -- compare two values
+1 == 2
+2 == 1
+```
+
+The MicroHs kernel uses 0.17.11.0 and supports
+[custom package databases](xhaskell/microhs/README.md#loading-a-custom-package-database).

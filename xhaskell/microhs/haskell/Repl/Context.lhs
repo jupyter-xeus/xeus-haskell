@@ -24,7 +24,7 @@ import System.Environment (lookupEnv)
 import Data.IORef
 import Data.List (nub)
 import Foreign.StablePtr (StablePtr)
-import MicroHs.Flags (Flags, defaultFlags, paths)
+import MicroHs.Flags (Flags, defaultFlags, srcPaths, pkgPaths, mhsdir)
 import MicroHs.Compile (Cache, emptyCache)
 import MicroHs.SymTab (SymTab, stEmpty)
 import MicroHs.TypeCheck (Symbols)
@@ -65,11 +65,15 @@ data ReplCtx = ReplCtx
 \begin{code}
 initialCtx :: String -> IO ReplCtx
 initialCtx dir = do
-  let flags = defaultFlags dir
+  ppath <- lookupEnv "MHS_PACKAGE_PATH"
   mpath <- lookupEnv "MHS_LIBRARY_PATH"
   let rpath = maybe "." id mpath
       extra = splitColon rpath
-      rcFlags = flags { paths = paths flags ++ extra }
+      rcFlags = defaultFlags
+        { mhsdir = dir
+        , srcPaths = [dir ++ "/lib", dir ++ "/lib/libmhs"] ++ extra
+        , pkgPaths = maybe [] (filter (not . null) . splitColon) ppath
+        }
   pure ReplCtx { rcFlags = rcFlags, rcCache = emptyCache, rcDefs = [], rcSyms = (stEmpty, stEmpty) }
 \end{code}
 

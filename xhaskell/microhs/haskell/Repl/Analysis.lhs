@@ -63,7 +63,7 @@ canParseExpression snippet =
 extractDefinitionNames :: String -> Either ReplError [Ident]
 extractDefinitionNames snippet =
   case parse pTopModule "<xhaskell-define-names>" (buildModule snippet) of
-    Left err -> Left (ReplParseError err)
+    Left err -> Left (ReplParseError (show err))
     Right mdl -> Right (definitionNamesFromModule mdl)
 \end{code}
 
@@ -85,7 +85,7 @@ definitionNamesFromModule (EModule _ _ defs) = concatMap definitionNames defs
         Pattern lhs _ _     -> [lhsIdent lhs]
         Class _ lhs _ _     -> [lhsIdent lhs]
         DfltSign name _     -> [name]
-        ForImp _ _ name _   -> [name]
+        ForImp _ _ _ name _   -> [name]
         Infix _ names       -> names
         _                   -> []
     lhsIdent (name, _) = name

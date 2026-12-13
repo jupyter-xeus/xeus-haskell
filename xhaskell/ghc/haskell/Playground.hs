@@ -22,6 +22,7 @@ import GHC.Runtime.Context (setInteractivePrintName)
 import GHC.Runtime.Interpreter
 import GHC.Utils.Exception
 import GHC.Wasm.Prim
+import Notebook (cellParts, commentLine)
 
 newtype JSFunction t = JSFunction JSVal
 type ExportedRequestFunction = JSString -> JSString -> Int -> Int -> IO JSString
@@ -56,8 +57,13 @@ xhaskellGhcMain jsLibdir jsArgs =
       operation <- takeJSString jsOperation
       code <- takeJSString jsCode
       response <- defaultErrorHandler defaultFatalMessager defaultFlushOut $
-        flip reflectGhc session $ dispatch kernel operation code cursor detail
-      pure $ toJSString $ jsonObject [("ok", "true"), ("payload", response)]
+        flip reflectGhc session $ handleSourceError sourceFailure $ do
+          payload <- dispatch kernel operation code cursor detail
+          pure $ jsonObject [("ok", "true"), ("payload", payload)]
+      pure $ toJSString response
+  where
+    sourceFailure err = pure $ jsonObject
+      [("ok", "false"), ("error", jsonString (show err))]
 
 takeJSString :: JSString -> IO String
 takeJSString value = do
@@ -100,7 +106,17 @@ dispatch kernel operation code cursor detail = case operation of
   _ -> fail $ "unknown GHC request: " ++ operation
 
 executeCode :: KernelSession -> String -> Ghc String
-executeCode kernel source
+executeCode kernel source = do
+  parser <- initParserOpts <$> getInteractiveDynFlags
+  let executable input = isImport parser input || case planCell parser input of
+        Just (StatementOnly _) -> True
+        Just (DeclarationsThenStatement _ _) -> True
+        _ -> False
+  mapM_ (executePart kernel) (cellParts executable source)
+  pure $ jsonObject []
+
+executePart :: KernelSession -> String -> Ghc String
+executePart kernel source
   | all isSpace source = pure $ jsonObject []
   | ":" `isPrefixOf` dropWhile isSpace source = executeCommand kernel source
   | otherwise = do
@@ -140,7 +156,7 @@ planCell parser source = case findMixedSplit 1 of
               declarations = unlines declarationLines
               statement = unlines statementLines
            in if startsWithDeclaration parser declarations &&
-                not (all isSpace statement) &&
+                not (all (\line -> all isSpace line || commentLine line) statementLines) &&
                 not (startsWithDeclaration parser statement)
                 then case executableStatement parser statement of
                   Just executable ->
@@ -331,8 +347,10 @@ warmupSession (KernelSession _ bindings) = do
   pure $ jsonObject []
 
 stdoutResponse :: SDoc -> Ghc String
-stdoutResponse document = render document >>= \output ->
-  pure $ jsonObject [("stdout", jsonString $ output ++ "\n")]
+stdoutResponse document = do
+  render document >>= liftIO . putStrLn
+  pure $ jsonObject []
+
 render :: SDoc -> Ghc String
 render document = getInteractiveDynFlags >>= \flags -> pure (showSDoc flags document)
 

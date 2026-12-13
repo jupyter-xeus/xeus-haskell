@@ -2,7 +2,7 @@
 authors = ["TANIGUCHI Masaya <ta2gch@gmail.com>"]
 channels = ["conda-forge"]
 name = "xeus-haskell"
-version = "0.2.0"
+version = "0.4.0"
 platforms = ["linux-64"]
 
 [feature.native]

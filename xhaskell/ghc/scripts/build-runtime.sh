@@ -49,6 +49,7 @@ export WASM_SO_OPT=${WASM_SO_OPT:---debuginfo --low-memory-unused --strip-dwarf 
   "$ghc" \
     -v0 \
     -package ghc \
+    -i"$ghc_dir/../common/haskell" \
     -shared -dynamic \
     -no-keep-hi-files -no-keep-o-files \
     -stubdir "$work_dir/stubs" \

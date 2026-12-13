@@ -16,6 +16,34 @@ auto repl_instance = []() -> xeus_haskell::MicroHsRepl& {
 };
 
 int main() {
+    "each top-level expression prints a result"_test = [] {
+        auto& repl = repl_instance();
+        auto result = repl.execute("1 == 2\n2 == 1");
+        expect(result.ok) << result.error;
+        test_helpers::expect_trim_eq(result.output, "False\nFalse");
+        auto multiline = repl.execute("sum\n  [1, 2, 3]\n4 + 5");
+        expect(multiline.ok) << multiline.error;
+        test_helpers::expect_trim_eq(multiline.output, "6\n9");
+    };
+
+    "a type query ends at the newline"_test = [] {
+        auto result = repl_instance().execute(
+            ":type (==) -- compare\n\"abc\" == ['a','b','c']");
+        expect(result.ok) << result.error;
+        expect(result.output.find("Bool") < result.output.find("True"));
+        expect(result.output.find("True") != std::string::npos);
+    };
+
+    "derived Num uses compiler builtins and failures leave the REPL usable"_test = [] {
+        auto& repl = repl_instance();
+        auto result = repl.execute("newtype Apple = Apple Int deriving (Show, Num)\n"
+                                   "(1 :: Apple) + (2 :: Apple)");
+        expect(result.ok) << result.error;
+        test_helpers::expect_trim_eq(result.output, "Apple 3");
+        expect(!repl.execute("missingApple").ok);
+        test_helpers::expect_trim_eq(repl.execute("1 + 2").output, "3");
+    };
+
     "positive repl test"_test = [] {
         auto& repl = repl_instance();
         auto result = repl.execute("1 + 1");

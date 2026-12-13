@@ -38,6 +38,7 @@ function(xhaskell_add_ghc_resources target_name)
         COMMAND "${CMAKE_COMMAND}" -E touch "${resource_stamp}"
         DEPENDS
             "${project_dir}/licenses.toml"
+            "${project_dir}/xhaskell/common/haskell/Notebook.hs"
             "${project_dir}/tools/licenses.py"
             "${GHC_RESOURCES_SOURCE_DIR}/haskell/Playground.hs"
             "${GHC_RESOURCES_SOURCE_DIR}/haskell/XHaskell/Display.hs"
