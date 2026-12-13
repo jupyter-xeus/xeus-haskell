@@ -46,8 +46,7 @@ Language compatibility follows MicroHs rather than full GHC/GHCi.
 
 The native and Wasm builds embed the precompiled `generated/base.pkg` shipped with MicroHs
 using `--embed-packages`. Each REPL loads it with `loadEmbedded` at startup.
-JupyterLite only needs to mount the project display module under
-`/usr/lib/haskell-packages/microhs`.
+The Wasm kernel also embeds `XHaskell.Display`. No MicroHs source-tree mount is required.
 
 ## Licenses and tests
 

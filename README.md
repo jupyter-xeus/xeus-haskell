@@ -11,6 +11,31 @@
 | `xhaskell-mhs` | Haskell (MicroHs `<version>`) | Yes | Yes | MicroHs |
 | `xhaskell-ghc` | Haskell (GHC `<version>`) | No | Yes | GHC Wasm |
 
+## Selecting a backend in 0.5.0
+
+The default native build provides MicroHs. The default Wasm build provides
+both kernels. Use separate build and install directories for each variant.
+Pass the following options to the Emscripten CMake configuration.
+
+| Wasm build | CMake option | Installed kernel |
+| --- | --- | --- |
+| MicroHs only | `-DXEUS_HASKELL_BUILD_GHC=OFF` | `xhaskell-mhs` |
+| GHC only | `-DXEUS_HASKELL_BUILD_MICROHS=OFF` | `xhaskell-ghc` |
+| Both | defaults | both |
+
+MicroHs embeds its precompiled base package and display module. To supply
+a prepared MicroHs 0.17.11.0 source tree with a host `bin/mhs`, set
+`XEUS_HASKELL_MICROHS_ROOT` to its absolute path. The Wasm installation
+omits host executables and compiler sources.
+
+The Emscripten 6.x build uses shared xeus 7 for MicroHs. GHC needs static
+xeus because its JSPI calls suspend during evaluation. CMake builds the
+pinned static library when needed. For offline builds supply the xeus 7.0.0
+source directory via `FETCHCONTENT_SOURCE_DIR_XEUS_STATIC`.
+Packagers supplying matching GHC assets separately under
+`share/xeus-haskell/ghc` can set `XEUS_HASKELL_BUILD_GHC_RESOURCES=OFF`.
+These assets include the notebook bridge and must match the kernel release.
+
 ## Quickstart
 
 Build and run locally through the supplied Linux amd64 Docker development container.

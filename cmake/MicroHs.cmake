@@ -1,6 +1,18 @@
 include(ExternalProject)
 
 function(fetch_and_build_microhs MICROHS_BIN MICROHS_SRC_DIR)
+    set(XEUS_HASKELL_MICROHS_ROOT "" CACHE PATH "Prepared MicroHs tree with a host bin/mhs")
+    if(XEUS_HASKELL_MICROHS_ROOT)
+        foreach(file bin/mhs generated/base.pkg src/runtime/eval.c)
+            if(NOT EXISTS "${XEUS_HASKELL_MICROHS_ROOT}/${file}")
+                message(FATAL_ERROR "Missing MicroHs input: ${XEUS_HASKELL_MICROHS_ROOT}/${file}")
+            endif()
+        endforeach()
+        add_custom_target(MicroHsProject)
+        set(MICROHS_BIN "${XEUS_HASKELL_MICROHS_ROOT}/bin/mhs" PARENT_SCOPE)
+        set(MICROHS_SRC_DIR "${XEUS_HASKELL_MICROHS_ROOT}" PARENT_SCOPE)
+        return()
+    endif()
     set(MICROHS_URL "https://github.com/augustss/MicroHs/archive/refs/tags/${XEUS_HASKELL_MICROHS_VERSION}.tar.gz")
     set(MICROHS_PREFIX "${CMAKE_BINARY_DIR}/microhs")
     if(WIN32)
@@ -31,15 +43,17 @@ function(fetch_and_build_microhs MICROHS_BIN MICROHS_SRC_DIR)
     )
 
     ExternalProject_Get_Property(MicroHsProject SOURCE_DIR)
-    install(
-      DIRECTORY "${SOURCE_DIR}/"
-      DESTINATION "${CMAKE_INSTALL_PREFIX}/share/microhs"
-      PATTERN ".github" EXCLUDE
-      PATTERN ".gitattributes" EXCLUDE
-      PATTERN ".gitignore" EXCLUDE
-      PATTERN ".gitmodules" EXCLUDE
-      PATTERN "lib/gmp" EXCLUDE
-    )
+    if(NOT EMSCRIPTEN)
+        install(
+          DIRECTORY "${SOURCE_DIR}/"
+          DESTINATION "${CMAKE_INSTALL_PREFIX}/share/microhs"
+          PATTERN ".github" EXCLUDE
+          PATTERN ".gitattributes" EXCLUDE
+          PATTERN ".gitignore" EXCLUDE
+          PATTERN ".gitmodules" EXCLUDE
+          PATTERN "lib/gmp" EXCLUDE
+        )
+    endif()
     set(MICROHS_SRC_DIR ${SOURCE_DIR} PARENT_SCOPE)
     set(MICROHS_BIN "${SOURCE_DIR}/bin/mhs${MICROHS_SUFFIX}" PARENT_SCOPE)
 endfunction()
@@ -69,7 +83,7 @@ function(build_and_install_libmhs MICROHS_BIN MICROHS_SRC_DIR)
 
     add_custom_command(
         OUTPUT ${REPL_C} ${OUTPUT_HEADER}
-        DEPENDS ${REPL_LHS_DEPS}
+        DEPENDS MicroHsProject ${REPL_LHS_DEPS}
         COMMAND ${CMAKE_COMMAND} -E env
                 "MHSDIR=${MICROHS_SRC_DIR}"
                 ${MICROHS_BIN}
