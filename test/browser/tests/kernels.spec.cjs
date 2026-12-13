@@ -211,8 +211,20 @@ test('GHC satisfies the shared browser contract and extensions', async ({ page }
 });
 
 test('MicroHs satisfies the shared browser-kernel contract', async ({ page }) => {
+  const ghcRequests = [];
+  page.on('request', (req) => {
+    if (/xhaskell-ghc|rootfs[.]tar[.]zst|[/]ghc[/]/.test(req.url())) ghcRequests.push(req.url());
+  });
   await openKernel(page, 'microhs');
   await exerciseSharedContract(page, 'microhs');
+
+  const display = await request(page, 'execute', 'import XHaskell.Display');
+  expect(display.reply.content.status).toBe('ok');
+  expect(ghcRequests).toEqual([]);
+
+  const sorted = await request(page, 'execute', 'import Data.List\nsort [3,1,2]');
+  expect(sorted.reply.content.status).toBe('ok');
+  expect(textOutput(sorted)).toContain('[1,2,3]');
 
   const declaration = await request(
     page,

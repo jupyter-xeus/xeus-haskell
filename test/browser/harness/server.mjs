@@ -1,5 +1,5 @@
 import {
-  createReadStream, existsSync, readFileSync, readdirSync, statSync,
+  createReadStream, existsSync, readFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -7,8 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const port = Number.parseInt(process.env.XHASKELL_BROWSER_TEST_PORT || '4173', 10);
-const microHsRoot = join(repoRoot, '.pixi/envs/wasm-host/share/microhs');
-const xhaskellRoot = join(repoRoot, 'xhaskell/microhs/haskell/XHaskell');
 const ghcKernelTemplate = JSON.parse(readFileSync(join(
   repoRoot,
   'xhaskell/ghc/share/jupyter/kernels/xhaskell-ghc/kernel.json.in',
@@ -21,7 +19,6 @@ const requiredFiles = [
   ...Object.keys(ghcKernelTemplate.metadata.shared).map(
     (filename) => `wasm-build/_deps/ghc/resources/${filename}`,
   ),
-  '.pixi/envs/wasm-host/share/microhs',
 ];
 
 for (const relativePath of requiredFiles) {
@@ -40,26 +37,6 @@ const contentTypes = new Map([
   ['.zst', 'application/zstd'],
 ]);
 
-const listFiles = (root, relative = '') => readdirSync(join(root, relative))
-  .flatMap((entry) => {
-    const path = join(relative, entry);
-    return statSync(join(root, path)).isDirectory() ? listFiles(root, path) : [path];
-  })
-  .map((path) => path.replaceAll('\\', '/'));
-
-const resourceMounts = [
-  {
-    manifest: '/test-resources/microhs.json',
-    prefix: '/test-resources/microhs/',
-    root: microHsRoot,
-  },
-  {
-    manifest: '/test-resources/xhaskell.json',
-    prefix: '/test-resources/xhaskell/',
-    root: xhaskellRoot,
-  },
-];
-
 const server = createServer((request, response) => {
   const requestUrl = new URL(request.url || '/', `http://${request.headers.host}`);
   if (requestUrl.pathname === '/healthz') {
@@ -73,29 +50,11 @@ const server = createServer((request, response) => {
     return;
   }
 
-  const manifestMount = resourceMounts.find(
-    (mount) => requestUrl.pathname === mount.manifest,
-  );
-  if (manifestMount) {
-    response.writeHead(200, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    });
-    response.end(JSON.stringify(listFiles(manifestMount.root)));
-    return;
-  }
-
-  const resourceMount = resourceMounts.find(
-    (mount) => requestUrl.pathname.startsWith(mount.prefix),
-  );
-
   const pathname = requestUrl.pathname === '/'
     ? '/test/browser/harness/kernel-harness.html'
     : decodeURIComponent(requestUrl.pathname);
-  const relativePath = normalize(
-    resourceMount ? pathname.slice(resourceMount.prefix.length) : pathname,
-  ).replace(/^[/\\]+/, '');
-  const fileRoot = resourceMount?.root || repoRoot;
+  const relativePath = normalize(pathname).replace(/^[/\\]+/, '');
+  const fileRoot = repoRoot;
   const filePath = resolve(fileRoot, relativePath);
   if (filePath !== fileRoot && !filePath.startsWith(`${fileRoot}${sep}`)) {
     response.writeHead(403);

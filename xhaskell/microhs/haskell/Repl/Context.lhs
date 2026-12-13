@@ -25,7 +25,7 @@ import Data.IORef
 import Data.List (nub)
 import Foreign.StablePtr (StablePtr)
 import MicroHs.Flags (Flags, defaultFlags, srcPaths, pkgPaths, mhsdir)
-import MicroHs.Compile (Cache, emptyCache)
+import MicroHs.Compile (Cache, emptyCache, loadEmbedded)
 import MicroHs.SymTab (SymTab, stEmpty)
 import MicroHs.TypeCheck (Symbols)
 import MicroHs.Ident (Ident)
@@ -60,7 +60,7 @@ data ReplCtx = ReplCtx
   }
 \end{code}
 
-\verb|initialCtx| builds the starting context from runtime directory and environment paths. It extends default MicroHs search paths with \verb|MHS_LIBRARY_PATH| and initializes empty state containers.
+\verb|initialCtx| builds the starting context from runtime directory and environment paths. It extends default MicroHs search paths with \verb|MHS_LIBRARY_PATH| and loads the embedded base package into the compiler cache.
 
 \begin{code}
 initialCtx :: String -> IO ReplCtx
@@ -74,7 +74,8 @@ initialCtx dir = do
         , srcPaths = [dir ++ "/lib", dir ++ "/lib/libmhs"] ++ extra
         , pkgPaths = maybe [] (filter (not . null) . splitColon) ppath
         }
-  pure ReplCtx { rcFlags = rcFlags, rcCache = emptyCache, rcDefs = [], rcSyms = (stEmpty, stEmpty) }
+  cache <- loadEmbedded rcFlags emptyCache
+  pure ReplCtx { rcFlags = rcFlags, rcCache = cache, rcDefs = [], rcSyms = (stEmpty, stEmpty) }
 \end{code}
 
 \verb|defsSource| concatenates raw source for a list of stored definitions. Order is preserved so later recompiles mirror user input sequence.

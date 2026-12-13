@@ -2,7 +2,7 @@
 authors = ["TANIGUCHI Masaya <ta2gch@gmail.com>"]
 channels = ["conda-forge"]
 name = "xeus-haskell"
-version = "0.4.0"
+version = "0.5.0"
 platforms = ["linux-64"]
 
 [feature.native]
@@ -79,7 +79,7 @@ description = "Build the PDF documentation"
 # WebAssembly build tools
 [feature.wasm-build]
 platforms = ["linux-64"]
-channels = ["https://prefix.dev/emscripten-forge-4x", "conda-forge"]
+channels = ["https://repo.prefix.dev/emscripten-forge/6x", "conda-forge"]
 
 [feature.wasm-build.dependencies]
 bash = ">=5.2,<6"
@@ -87,7 +87,7 @@ cmake = ">=4.2,<5"
 coreutils = ">=9.5,<10"
 curl = ">=8.19,<9"
 findutils = ">=4.10,<5"
-emscripten_emscripten-wasm32 = ">=4,<5"
+emscripten_emscripten-wasm32 = ">=6,<7"
 jq = ">=1.8,<2"
 make = ">=4.4,<5"
 python = ">=3.11,<4"
@@ -102,7 +102,6 @@ cxx-compiler = ">=1.11,<2"
 
 [feature.wasm-build.activation.env]
 XHASKELL_WASM_PREFIX = "$CONDA_PREFIX/../wasm-host"
-XHASKELL_MICROHS_DIR = "$CONDA_PREFIX/../wasm-host/share/microhs"
 
 [feature.wasm-build.tasks]
 wasm-host = """
@@ -167,10 +166,8 @@ SOURCE_DIR="$XHASKELL_SOURCE_OUTPUT_DIR"
 test -n "$SOURCE_DIR" || SOURCE_DIR="$PWD/wasm-build/corresponding-source/$SOURCE_ID"
 LICENSE_DIR="$XHASKELL_WASM_PREFIX/share/licenses/xeus-haskell"
 jupyter lite build --XeusAddon.prefix="$XHASKELL_WASM_PREFIX" \\
-  --XeusAddon.mounts="$XHASKELL_MICROHS_DIR:/share/microhs" \\
-  --XeusAddon.mounts="$PWD/xhaskell/microhs/haskell/XHaskell:/usr/lib/haskell-packages/microhs/XHaskell" \\
   --XeusAddon.mounts="$LICENSE_DIR:/usr/share/licenses/xeus-haskell" \\
-  --XeusAddon.default_channels=https://prefix.dev/emscripten-forge-4x \\
+  --XeusAddon.default_channels=https://repo.prefix.dev/emscripten-forge/6x \\
   --XeusAddon.default_channels=https://prefix.dev/conda-forge --contents notebooks --output-dir dist
 mkdir -p "dist/corresponding-source/$SOURCE_ID"
 cp "$SOURCE_DIR"/*.tar.zst "$SOURCE_DIR"/*.sha256 "dist/corresponding-source/$SOURCE_ID/"
@@ -194,10 +191,8 @@ description = "Run Chromium contracts against both Wasm kernels"
 [feature.wasm-build.tasks.serve]
 cmd = """
 jupyter lite serve --XeusAddon.prefix="$XHASKELL_WASM_PREFIX" \\
-  --XeusAddon.mounts="$XHASKELL_MICROHS_DIR:/share/microhs" \\
-  --XeusAddon.mounts="$PWD/xhaskell/microhs/haskell/XHaskell:/usr/lib/haskell-packages/microhs/XHaskell" \\
   --XeusAddon.mounts="$XHASKELL_WASM_PREFIX/share/licenses/xeus-haskell:/usr/share/licenses/xeus-haskell" \\
-  --XeusAddon.default_channels=https://prefix.dev/emscripten-forge-4x \\
+  --XeusAddon.default_channels=https://repo.prefix.dev/emscripten-forge/6x \\
   --XeusAddon.default_channels=https://prefix.dev/conda-forge --contents notebooks
 """
 depends-on = ["wasm"]
@@ -205,12 +200,12 @@ description = "Serve JupyterLite with both Haskell kernels"
 
 [feature.wasm-host]
 platforms = ["emscripten-wasm32"]
-channels = ["https://prefix.dev/emscripten-forge-4x", "conda-forge"]
+channels = ["https://repo.prefix.dev/emscripten-forge/6x", "conda-forge"]
 
 [feature.wasm-host.dependencies]
 nlohmann_json = ">=3.12,<4"
-xeus-lite = ">=5.0,<6.0"
-xeus = ">=6.0.0,<7.0"
+xeus-lite-static = ">=6,<7"
+xeus = ">=7,<8"
 
 # Chromium integration tests
 
